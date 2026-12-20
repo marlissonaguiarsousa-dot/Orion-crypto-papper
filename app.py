@@ -90,13 +90,17 @@ def backtest(df, cfg):
                 exit_px *= (1 - cfg.slippage_rate)
                 gross = (exit_px - pos["entry"]) * pos["qty"]
                 exit_fee = exit_px * pos["qty"] * cfg.fee_rate
-                pnl = gross - exit_fee - pos["entry_fee"]
-                cash += pos["notional"] + pnl
+                # The entry fee was already deducted from cash at entry.
+                # Deduct only the exit fee from cash here; include both fees
+                # in the trade's reported net PnL.
+                pnl_after_exit_fee = gross - exit_fee
+                net_trade_pnl = pnl_after_exit_fee - pos["entry_fee"]
+                cash += pos["notional"] + pnl_after_exit_fee
                 trades.append({
                     "entrada": pos["entry_time"], "saida": ts,
                     "lado": "COMPRA", "preco_entrada": pos["entry"],
                     "preco_saida": exit_px, "quantidade": pos["qty"],
-                    "motivo": reason, "resultado_liquido": pnl,
+                    "motivo": reason, "resultado_liquido": net_trade_pnl,
                     "saldo": cash
                 })
                 pos = None
@@ -127,7 +131,11 @@ def backtest(df, cfg):
 
         unrealized = 0.0
         if pos:
-            unrealized = (float(row.close) - pos["entry"]) * pos["qty"] - pos["entry_fee"]
+            mark_price = float(row.close)
+            unrealized = (
+                (mark_price - pos["entry"]) * pos["qty"]
+                - mark_price * pos["qty"] * cfg.fee_rate
+            )
         equity = cash + (pos["notional"] if pos else 0.0) + unrealized
         peak_equity = max(peak_equity, equity)
         equity_rows.append({"time": ts, "equity": equity})
@@ -139,7 +147,11 @@ def backtest(df, cfg):
         open_position = {
             "entrada": pos["entry_time"], "preco_entrada": pos["entry"],
             "preco_atual": last_close, "quantidade": pos["qty"],
-            "resultado_nao_realizado": (last_close-pos["entry"])*pos["qty"]-pos["entry_fee"]
+            "resultado_nao_realizado": (
+                (last_close - pos["entry"]) * pos["qty"]
+                - pos["entry_fee"]
+                - last_close * pos["qty"] * cfg.fee_rate
+            )
         }
     return pd.DataFrame(trades), pd.DataFrame(equity_rows), open_position
 

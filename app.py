@@ -33,8 +33,12 @@ def fetch_binance_klines(symbol="BTCUSDT", interval="15m", limit=1000):
     cols = ["open_time","open","high","low","close","volume","close_time",
             "quote_volume","trades","taker_buy_base","taker_buy_quote","ignore"]
     df = pd.DataFrame(raw, columns=cols)
-    for col in ["open","high","low","close","volume"]:
+    for col in ["open","high","low","close","volume","close_time"]:
         df[col] = pd.to_numeric(df[col], errors="coerce")
+    # Exclude the currently-forming candle; using it would introduce look-ahead
+    # and make the latest backtest bar incomplete.
+    now_ms = int(pd.Timestamp.now(tz="UTC").timestamp() * 1000)
+    df = df[df["close_time"] < now_ms]
     df["time"] = pd.to_datetime(df["open_time"], unit="ms", utc=True)
     df = df.set_index("time")[["open","high","low","close","volume"]]
     return df.dropna().sort_index()
@@ -71,13 +75,13 @@ def backtest(df, cfg):
     cash = float(cfg.starting_balance)
     trades, equity_rows = [], []
     pos = None
-    day_key, day_start, day_trades, day_locked = None, cash, 0, False
-    peak_equity = cash
+    day_key, day_start_equity, day_trades, day_locked = None, cash, 0, False
+    current_equity = cash
     for i in range(1, len(x)):
         row, ts = x.iloc[i], x.index[i]
         d = ts.date()
         if d != day_key:
-            day_key, day_start, day_trades, day_locked = d, cash, 0, False
+            day_key, day_start_equity, day_trades, day_locked = d, current_equity, 0, False
 
         # A signal on the previous completed candle is entered at this candle's open.
         if pos is not None:
@@ -105,7 +109,17 @@ def backtest(df, cfg):
                 })
                 pos = None
 
-        if cash <= day_start * (1 - cfg.daily_loss_limit):
+        # Daily loss is measured against total marked-to-market equity, not
+        # free cash. Free cash falls when a position is opened and is not a loss.
+        marked_unrealized = 0.0
+        if pos is not None:
+            mark_price = float(row.close)
+            marked_unrealized = (
+                (mark_price - pos["entry"]) * pos["qty"]
+                - mark_price * pos["qty"] * cfg.fee_rate
+            )
+        current_equity = cash + (pos["notional"] if pos else 0.0) + marked_unrealized
+        if current_equity <= day_start_equity * (1 - cfg.daily_loss_limit):
             day_locked = True
 
         if pos is None and not day_locked and day_trades < cfg.max_trades_per_day:
@@ -136,9 +150,8 @@ def backtest(df, cfg):
                 (mark_price - pos["entry"]) * pos["qty"]
                 - mark_price * pos["qty"] * cfg.fee_rate
             )
-        equity = cash + (pos["notional"] if pos else 0.0) + unrealized
-        peak_equity = max(peak_equity, equity)
-        equity_rows.append({"time": ts, "equity": equity})
+        current_equity = cash + (pos["notional"] if pos else 0.0) + unrealized
+        equity_rows.append({"time": ts, "equity": current_equity})
 
     # Mark any still-open position to market; do not pretend it was closed.
     open_position = None

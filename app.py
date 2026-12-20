@@ -10,7 +10,12 @@ import pandas as pd
 import streamlit as st
 import plotly.graph_objects as go
 
-BINANCE_KLINES = "https://data-api.binance.vision/api/v3/klines"
+BINANCE_KLINES_ENDPOINTS = [
+    "https://data-api.binance.vision/api/v3/klines",
+    "https://api1.binance.com/api/v3/klines",
+    "https://api2.binance.com/api/v3/klines",
+    "https://api3.binance.com/api/v3/klines",
+]
 
 @dataclass
 class Config:
@@ -25,11 +30,26 @@ class Config:
 @st.cache_data(ttl=60, show_spinner=False)
 def fetch_binance_klines(symbol="BTCUSDT", interval="15m", limit=1000):
     params = {"symbol": symbol, "interval": interval, "limit": int(limit)}
-    response = requests.get(BINANCE_KLINES, params=params, timeout=15)
-    response.raise_for_status()
-    raw = response.json()
-    if not isinstance(raw, list) or not raw:
-        raise ValueError("A Binance não retornou candles para esse par.")
+    errors = []
+    raw = None
+    for endpoint in BINANCE_KLINES_ENDPOINTS:
+        try:
+            response = requests.get(endpoint, params=params, timeout=15)
+            response.raise_for_status()
+            candidate = response.json()
+            if isinstance(candidate, list) and candidate:
+                raw = candidate
+                break
+            errors.append(f"{endpoint}: resposta sem candles")
+        except requests.RequestException as exc:
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            errors.append(f"{endpoint}: HTTP {status or 'erro de conexão'}")
+    if raw is None:
+        raise RuntimeError(
+            "Não foi possível obter candles em nenhum endpoint público da Binance. "
+            "Pode haver bloqueio regional/rede (por exemplo HTTP 451). "
+            "Detalhes: " + "; ".join(errors)
+        )
     cols = ["open_time","open","high","low","close","volume","close_time",
             "quote_volume","trades","taker_buy_base","taker_buy_quote","ignore"]
     df = pd.DataFrame(raw, columns=cols)

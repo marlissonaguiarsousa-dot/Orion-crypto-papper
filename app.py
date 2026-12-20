@@ -10,7 +10,7 @@ import pandas as pd
 import streamlit as st
 import plotly.graph_objects as go
 
-BINANCE_KLINES = "https://api.binance.com/api/v3/klines"
+BINANCE_KLINES = "https://data-api.binance.vision/api/v3/klines"
 
 @dataclass
 class Config:

@@ -11,7 +11,7 @@
     }
   },
   "updateContentCommand": "if [ -f requirements.txt ]; then pip3 install --user -r requirements.txt; fi",
-  "postStartCommand": "bash -lc 'cd /workspaces/Orion-crypto-papper && (pgrep -f "python worker.py" >/dev/null || nohup python worker.py >/tmp/orion-worker.log 2>&1 &) && (pgrep -f "streamlit run app.py" >/dev/null || nohup streamlit run app.py --server.address 0.0.0.0 --server.port 8501 --server.headless true >/tmp/orion-streamlit.log 2>&1 &)'",
+  "postStartCommand": "bash -lc \"cd /workspaces/Orion-crypto-papper && (pgrep -f '[w]orker.py' >/dev/null || nohup python worker.py >/tmp/orion-worker.log 2>&1 &) && (pgrep -f '[s]treamlit run app.py' >/dev/null || nohup streamlit run app.py --server.address 0.0.0.0 --server.port 8501 --server.headless true >/tmp/orion-streamlit.log 2>&1 &)\"",
   "portsAttributes": {
     "8501": {"label": "Orion v2 Dashboard", "onAutoForward": "openPreview"}
   },

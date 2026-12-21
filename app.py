@@ -1,10 +1,42 @@
+import os
+import subprocess
+import sys
 import sqlite3
 from datetime import datetime, timezone
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 import plotly.graph_objects as go
 
-DB = "orion_paper.db"
+ROOT = Path(__file__).resolve().parent
+DB = str(ROOT / "orion_paper.db")
+PID_FILE = Path("/tmp/orion-worker.pid")
+LOG_FILE = Path("/tmp/orion-worker.log")
+
+def ensure_worker():
+    # Start the paper worker from the dashboard if Codespaces did not run
+    # the devcontainer postStart command. Never starts real trading.
+    if PID_FILE.exists():
+        try:
+            pid = int(PID_FILE.read_text().strip())
+            os.kill(pid, 0)
+            return
+        except (ValueError, ProcessLookupError, PermissionError):
+            PID_FILE.unlink(missing_ok=True)
+    log = open(LOG_FILE, "a", buffering=1)
+    proc = subprocess.Popen(
+        [sys.executable, "-u", str(ROOT / "worker.py")],
+        cwd=str(ROOT),
+        stdin=subprocess.DEVNULL,
+        stdout=log,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
+    PID_FILE.write_text(str(proc.pid))
+
+ensure_worker()
+
 st.set_page_config(page_title="ORION v2 — Paper Monitor", layout="wide")
 st.title("ORION v2 — monitor de operações simuladas")
 st.warning("MODO PAPER: dados públicos da Binance. Sem API keys, sem ordens reais e sem movimentação de dinheiro.")
@@ -22,8 +54,9 @@ def load():
 def live_panel():
     try:
         state, trades, pos = load()
-    except Exception:
-        st.info("O motor de simulação ainda está iniciando. Atualize esta página em alguns segundos.")
+    except Exception as e:
+        st.info("O motor paper está inicializando. Se persistir, verifique /tmp/orion-worker.log no Codespaces.")
+        st.caption(f"Detalhe técnico: {type(e).__name__}: {e}")
         return
     if state is None:
         st.info("Aguardando inicialização do motor paper.")

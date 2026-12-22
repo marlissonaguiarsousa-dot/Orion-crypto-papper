@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+orion_paper.db
+*.db-journal
+*.sqlite3

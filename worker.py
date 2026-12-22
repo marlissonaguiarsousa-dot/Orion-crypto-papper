@@ -136,7 +136,7 @@ def process(c, x):
     if pos is None and not locked and day_trades < MAX_TRADES_DAY and len(x) >= 2:
         prev = x.iloc[-2]
         if bool(prev.signal) and row.open > 0 and prev.atr > 0:
-            entry = float(row.open)*(1+SLIPPAGE)
+            # The signal is confirmed only after this candle closes. Enter at its close\n            # to avoid pretending we could fill at an already-passed candle open.\n            entry = float(row.close)*(1+SLIPPAGE)
             stop_dist = max(float(prev.atr)*1.5, entry*0.001)
             qty = min(cash*RISK/stop_dist, cash/(entry*(1+FEE)))
             notional = qty*entry

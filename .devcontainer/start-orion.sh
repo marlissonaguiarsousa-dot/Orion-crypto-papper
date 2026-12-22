@@ -5,25 +5,18 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_DIR"
 mkdir -p /tmp
 
-service_running() {
-  local pid_file="$1"
-  local match="$2"
-  if [[ -f "$pid_file" ]]; then
-    local pid
-    pid="$(cat "$pid_file" 2>/dev/null || true)"
-    if [[ "$pid" =~ ^[0-9]+$ ]] && ps -p "$pid" -o args= 2>/dev/null | grep -q "$match"; then
-      return 0
-    fi
+# Restart the paper worker so code updates are loaded.
+if [[ -f /tmp/orion-worker.pid ]]; then
+  old_pid="$(cat /tmp/orion-worker.pid 2>/dev/null || true)"
+  if [[ "$old_pid" =~ ^[0-9]+$ ]] && ps -p "$old_pid" -o args= 2>/dev/null | grep -q "worker.py"; then
+    kill "$old_pid" || true
   fi
-  return 1
-}
-
-if ! service_running /tmp/orion-worker.pid "worker.py"; then
-  nohup python -u "$REPO_DIR/worker.py" >/tmp/orion-worker.log 2>&1 </dev/null &
-  echo $! >/tmp/orion-worker.pid
 fi
+rm -f /tmp/orion-worker.pid
+nohup python -u "$REPO_DIR/worker.py" >/tmp/orion-worker.log 2>&1 </dev/null &
+echo $! >/tmp/orion-worker.pid
 
-if ! service_running /tmp/orion-streamlit.pid "streamlit run"; then
+if [[ ! -f /tmp/orion-streamlit.pid ]] || ! ps -p "$(cat /tmp/orion-streamlit.pid 2>/dev/null || echo 0)" -o args= 2>/dev/null | grep -q "streamlit run"; then
   nohup python -m streamlit run "$REPO_DIR/app.py" \
     --server.address 0.0.0.0 \
     --server.port 8501 \

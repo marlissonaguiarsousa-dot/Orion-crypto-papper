@@ -17,7 +17,7 @@ ENDPOINTS = [
 ]
 SYMBOL = "BTCUSDT"
 INTERVAL = "5m"
-START_BALANCE = 4.5
+START_BALANCE = 100.0
 RISK = 0.005
 DAILY_LOSS = 0.02
 FEE = 0.001
@@ -45,6 +45,14 @@ def connect():
         VALUES (1,?,?,?,0,0,0,'Iniciando',?)""",
         (START_BALANCE, datetime.now(timezone.utc).date().isoformat(),
          START_BALANCE, datetime.now(timezone.utc).isoformat()))
+    # Upgrade the untouched paper account from the previous 4.50 USDT test balance.
+    # Never reset an account that already has trades or an open simulated position.
+    trade_count = c.execute("SELECT COUNT(*) FROM trades").fetchone()[0]
+    open_position = c.execute("SELECT 1 FROM position WHERE id=1").fetchone()
+    current = c.execute("SELECT cash FROM state WHERE id=1").fetchone()
+    if trade_count == 0 and open_position is None and current and abs(float(current["cash"]) - 4.5) < 1e-9:
+        c.execute("UPDATE state SET cash=?, day_start=? WHERE id=1",
+                  (START_BALANCE, START_BALANCE))
     c.commit()
     return c
 

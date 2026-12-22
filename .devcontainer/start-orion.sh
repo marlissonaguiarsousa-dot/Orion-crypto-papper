@@ -23,7 +23,7 @@ if ! service_running /tmp/orion-worker.pid "worker.py"; then
   echo $! >/tmp/orion-worker.pid
 fi
 
-if ! service_running /tmp/orion-streamlit.pid "streamlit run app.py"; then
+if ! service_running /tmp/orion-streamlit.pid "streamlit run"; then
   nohup python -m streamlit run "$REPO_DIR/app.py" \
     --server.address 0.0.0.0 \
     --server.port 8501 \

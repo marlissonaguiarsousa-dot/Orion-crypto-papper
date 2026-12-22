@@ -12,7 +12,7 @@ Versão inicial de adaptação do ORION para o mercado cripto da Binance.
 ## O que faz
 - Busca candles públicos BTCUSDT / ETHUSDT / BNBUSDT.
 - Calcula EMA 20/50, RSI, ATR e volume médio.
-- Simula entradas no candle seguinte ao sinal, com taxas e slippage estimados.
+- Simula entradas no fechamento do candle que confirma o sinal, com taxas e slippage estimados (sem usar preço de abertura passado).
 - Aplica stop, alvo, limite diário e risco por operação.
 - O limite diário considera o patrimônio marcado a mercado (incluindo posição aberta), não apenas o saldo livre.
 - O candle ainda em formação é excluído do histórico para evitar sinais com dados incompletos.
